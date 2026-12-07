@@ -1,0 +1,8 @@
+# Claude
+CLAUDE.md
+.claude/
+.claude-*/
+.mcp.json
+
+# IDE
+.idea/
