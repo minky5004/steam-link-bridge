@@ -6,3 +6,7 @@ CLAUDE.md
 
 # IDE
 .idea/
+
+# Gradle
+.gradle/
+build/

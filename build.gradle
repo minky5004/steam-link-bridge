@@ -1,0 +1,28 @@
+plugins {
+    id 'application'
+}
+
+// toolchain 대신 release — 설치가 사용자 PC 에서 빌드하는 방식이라 JDK 21 이상이면 무엇이든 되게
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+}
+
+application {
+    mainClass = 'io.github.minky5004.steamlinkbridge.Main'
+    // stderr 가 파이프로 가면 JVM 은 OS 기본 인코딩(한국어 Windows 는 CP949)으로 쓴다 — 크롬 로그에서 한글 로그가 깨지는 자리
+    applicationDefaultJvmArgs = ['-Dstderr.encoding=UTF-8']
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
