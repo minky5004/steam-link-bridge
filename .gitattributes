@@ -1,0 +1,4 @@
+# gradlew 는 러너(Linux)에서 실행 — CRLF 면 shebang 줄의 CR 때문에 실패
+/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary
