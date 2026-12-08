@@ -1,0 +1,21 @@
+name: build
+
+# 브랜치 push 마다 — 같은 리포 PR 은 head 커밋의 이 결과를 체크로 보여 준다 · PR 전에 러너 결과를 먼저 보는 쪽
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      # wrapper jar 체크섬 검증 포함(기본값)
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew build
