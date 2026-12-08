@@ -9,6 +9,8 @@ tasks.withType(JavaCompile).configureEach {
 
 application {
     mainClass = 'io.github.minky5004.steamlinkbridge.Main'
+    // stderr 가 파이프로 가면 JVM 은 OS 기본 인코딩(한국어 Windows 는 CP949)으로 쓴다 — 크롬 로그에서 한글 로그가 깨지는 자리
+    applicationDefaultJvmArgs = ['-Dstderr.encoding=UTF-8']
 }
 
 repositories {
