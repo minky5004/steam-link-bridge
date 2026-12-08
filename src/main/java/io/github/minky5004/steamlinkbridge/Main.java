@@ -51,7 +51,13 @@ public final class Main {
         if (steamUri.isEmpty()) {
             return rejected("invalid_url");
         }
-        SteamLauncher.Result result = launcher.apply(steamUri.get());
+        SteamLauncher.Result result;
+        try {
+            result = launcher.apply(steamUri.get());
+        } catch (RuntimeException e) {
+            System.err.println("스팀 실행 실패: " + e);
+            result = SteamLauncher.Result.LAUNCH_FAILED;
+        }
         return result == SteamLauncher.Result.LAUNCHED
                 ? MAPPER.createObjectNode().put("ok", true)
                 : rejected(result.name().toLowerCase(Locale.ROOT));

@@ -2,6 +2,7 @@ package io.github.minky5004.steamlinkbridge;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -22,7 +23,7 @@ final class SteamUrl {
         }
         URI uri;
         try {
-            uri = new URI(raw);
+            uri = new URI(escapeLeftovers(raw));
         } catch (URISyntaxException e) {
             return Optional.empty();
         }
@@ -32,5 +33,21 @@ final class SteamUrl {
                 && uri.getHost() != null
                 && HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT));
         return allowed ? Optional.of("steam://openurl/" + uri.toASCIIString()) : Optional.empty();
+    }
+
+    /** 크롬은 쿼리의 [ ] { } | ^ ` \ 와 짝 없는 % 를 그대로 두는데 java.net.URI 는 거부한다 — 마켓 필터 링크 같은 실제 주소. */
+    private static String escapeLeftovers(String raw) {
+        StringBuilder escaped = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            boolean loneEscape = c == '%' && !(i + 2 < raw.length()
+                    && HexFormat.isHexDigit(raw.charAt(i + 1)) && HexFormat.isHexDigit(raw.charAt(i + 2)));
+            if (loneEscape || "[]{}|^`\\".indexOf(c) >= 0) {
+                escaped.append('%').append(HexFormat.of().withUpperCase().toHexDigits((byte) c));
+            } else {
+                escaped.append(c);
+            }
+        }
+        return escaped.toString();
     }
 }

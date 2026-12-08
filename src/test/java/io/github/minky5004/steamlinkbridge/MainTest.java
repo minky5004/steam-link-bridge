@@ -57,6 +57,18 @@ class MainTest {
     }
 
     @Test
+    void 런처_예외는_실행_실패로_응답() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] body = "{\"url\":\"https://store.steampowered.com/\"}".getBytes(StandardCharsets.UTF_8);
+        Main.handle(new ByteArrayInputStream(NativeMessagingTest.frame(body.length, body)), out, uri -> {
+            throw new IllegalStateException("boom");
+        });
+        String response = new String(NativeMessaging.read(new ByteArrayInputStream(out.toByteArray())).orElseThrow(), StandardCharsets.UTF_8);
+
+        assertEquals("{\"ok\":false,\"reason\":\"launch_failed\"}", response);
+    }
+
+    @Test
     void 형식이_틀린_메시지는_거절() throws IOException {
         for (String json : List.of("not json", "[]", "{}", "{\"url\":1}", "{\"url\":{}}")) {
             assertEquals("{\"ok\":false,\"reason\":\"bad_request\"}", respond(json), json);
