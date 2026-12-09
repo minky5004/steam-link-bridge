@@ -1,0 +1,41 @@
+﻿# 호스트를 빌드해 %LOCALAPPDATA%\steam-link-bridge 에 두고 크롬에 등록 — HKCU 만 · 관리자 권한 불필요
+$ErrorActionPreference = 'Stop'
+
+$hostName = 'io.github.minky5004.steam_link_bridge'
+$extensionId = 'eagfahfhpkfpgafcgkmoehgfokedibpm'
+$root = Split-Path $PSScriptRoot
+$dest = Join-Path $env:LOCALAPPDATA 'steam-link-bridge'
+
+# 데몬 없이 — 한 번 쓰고 끝나는 설치가 JVM 을 상주시키지 않게
+& (Join-Path $root 'gradlew.bat') -p $root installDist --no-daemon --console=plain
+if ($LASTEXITCODE -ne 0) { throw "gradlew installDist 실패 (종료 코드 $LASTEXITCODE)" }
+
+# gradlew.bat 과 같은 순서로 java 를 고른다 — 방금 빌드에 성공한 JDK(21 이상)를 그대로 쓰게
+$java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\java.exe' } else { (Get-Command java.exe).Source }
+if (-not (Test-Path $java)) { throw "java.exe 없음: $java" }
+
+# 빌드 폴더가 아니라 사본을 가리킨다 — clean · 재빌드 · 리포 이동에도 등록이 안 깨지게
+Remove-Item $dest -Recurse -Force -ErrorAction SilentlyContinue
+New-Item $dest -ItemType Directory | Out-Null
+Copy-Item (Join-Path $root 'build\install\steam-link-bridge\lib') $dest -Recurse
+
+# Gradle 시작 스크립트 대신 고정 내용 실행기 — 그 스크립트는 DEBUG 가 있으면 echo 를 stdout(프로토콜 채널)에 섞고 JAVA_OPTS 를 그대로 받는다
+# cmd 는 .bat 를 OEM 코드 페이지로 읽고 % 를 변수로 펼친다
+$bat = "@echo off`r`n`"$java`" -Dstderr.encoding=UTF-8 -cp `"$dest\lib\*`" io.github.minky5004.steamlinkbridge.Main`r`n"
+Set-Content (Join-Path $dest 'host.bat') $bat.Replace('%', '%%') -Encoding oem -NoNewline
+
+$manifest = [ordered]@{
+    name            = $hostName
+    description     = 'steam-link-bridge host'
+    path            = 'host.bat'
+    type            = 'stdio'
+    allowed_origins = @("chrome-extension://$extensionId/")
+} | ConvertTo-Json
+$manifestPath = Join-Path $dest "$hostName.json"
+# BOM 없는 UTF-8 — Windows PowerShell 5.1 의 -Encoding UTF8 은 BOM 을 붙인다
+[IO.File]::WriteAllText($manifestPath, $manifest)
+
+New-Item "HKCU:\Software\Google\Chrome\NativeMessagingHosts\$hostName" -Value $manifestPath -Force | Out-Null
+
+Write-Host "설치 완료: $dest"
+Write-Host "확장 로드: chrome://extensions → 개발자 모드 → '압축해제된 확장 프로그램 로드' → $(Join-Path $root 'extension')"
