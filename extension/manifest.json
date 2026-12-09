@@ -4,6 +4,6 @@
   "version": "0.1.0",
   "description": "스팀 웹 페이지를 스팀 앱으로 연다",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnn1cH6DqK3RyGzQW2KmbA9PaAWR+u8H7uyH0vCVyGJJHXFjit4v77hOrq3wN3QrX2TiB6i+m5W2yDmyUHDs7zx7y2bpppDQRzrKryqRrENYdvFtXZhvOLJMSYY1eUpEGnd8dpq6DKSQ16pfDIRduzrn/TqfJZdW5GdsKGfnlsSry/709N5ZVA7vC0tbiCtzkLlc7anirLLGF9N6Fv9TBx7nWn2fG6/4eWTib98uUMa8H2WqDGIZnPGhPwo/QiE34N86tUq3Ii6pAjA5mmSNZx2bh7P7co+O/pptuZDFXn495jv88Osn6PIC9BczyTx6hAtTakCisjS6amFN3Ckp/qQIDAQAB",
-  "permissions": ["webNavigation", "nativeMessaging"],
+  "permissions": ["webNavigation", "nativeMessaging", "storage"],
   "background": { "service_worker": "background.js" }
 }
