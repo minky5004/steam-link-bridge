@@ -1,5 +1,7 @@
 # steam-link-bridge
 
+📎 [Notion 정리](https://app.notion.com/p/4317b7516d7c817ab0e0f879e0953e88)
+
 ![CI](https://github.com/minky5004/steam-link-bridge/actions/workflows/build.yml/badge.svg)
 
 > 크롬에서 연 스팀 웹 페이지의 스팀 앱 전환 · 남은 탭 정리 — 얇은 크롬 확장 + Java Native Messaging 호스트
