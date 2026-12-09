@@ -44,7 +44,10 @@ function swapBlankRecord(tabId, blank) {
 
 // 호스트 이름만 본다 — https 만 받는 최종 검증은 호스트 몫
 async function onSteamCommitted({ tabId, url, transitionType, transitionQualifiers }, previousBlank, commitCount) {
+  // 꺼져 있으면 중복 기록도 남기지 않는다 — 다시 켠 직후 첫 이동이 막히지 않게
+  const { enabled } = await chrome.storage.local.get({ enabled: true });
   if (
+    !enabled ||
     transitionType === "reload" ||
     transitionType === "form_submit" ||
     transitionQualifiers.includes("forward_back") ||
