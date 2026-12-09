@@ -24,6 +24,11 @@ chrome.webNavigation.onCommitted.addListener(async (details) => {
   }
 });
 
+// 켜고 끌 때 중복 기록을 비운다 — 다시 켠 직후 같은 주소가 중복으로 걸리지 않게
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && "enabled" in changes) recent.clear();
+});
+
 chrome.tabs.onRemoved.addListener((tabId) => {
   commits.delete(tabId);
   chrome.storage.session.remove(String(tabId));
@@ -44,10 +49,8 @@ function swapBlankRecord(tabId, blank) {
 
 // 호스트 이름만 본다 — https 만 받는 최종 검증은 호스트 몫
 async function onSteamCommitted({ tabId, url, transitionType, transitionQualifiers }, previousBlank, commitCount) {
-  // 꺼져 있으면 중복 기록도 남기지 않는다 — 다시 켠 직후 첫 이동이 막히지 않게
-  const { enabled } = await chrome.storage.local.get({ enabled: true });
   if (
-    !enabled ||
+    !(await isEnabled()) ||
     transitionType === "reload" ||
     transitionType === "form_submit" ||
     transitionQualifiers.includes("forward_back") ||
@@ -61,7 +64,8 @@ async function onSteamCommitted({ tabId, url, transitionType, transitionQualifie
     console.warn("탭 유지 — 스팀 실행 확인 못 함", url, response);
     return;
   }
-  if (commits.get(tabId) !== commitCount) return; // 기다리는 사이 탭이 다른 페이지로 감
+  // 기다리는 사이 탭이 다른 페이지로 갔거나 사용자가 껐으면 탭은 그대로
+  if (!(await isEnabled()) || commits.get(tabId) !== commitCount) return;
   await cleanUpTab(tabId, previousBlank);
 }
 
@@ -82,6 +86,12 @@ async function cleanUpTab(tabId, previousBlank) {
   } catch (e) {
     console.warn("탭 정리 실패", tabId, e.message);
   }
+}
+
+// 저장값이 없으면 켜짐 — popup.js 의 기본값과 같아야 한다
+async function isEnabled() {
+  const { enabled } = await chrome.storage.local.get({ enabled: true });
+  return enabled;
 }
 
 // 같은 주소 재진입 · 방금 보낸 페이지의 JS 리다이렉트는 한 번으로 친다
