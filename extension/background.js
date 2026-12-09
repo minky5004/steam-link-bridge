@@ -9,23 +9,41 @@ const BLANK_PAGE = /^(chrome|chrome-search):\/\/(newtab|new-tab-page|local-ntp)|
 
 // 탭 → 마지막 전송 { url, at }. 서비스 워커가 재시작되면 비지만 최악은 한 번 더 여는 것뿐
 const recent = new Map();
+// 탭 → 메인 프레임 커밋 횟수. 호스트 응답을 기다리는 동안 탭이 다른 페이지로 갔는지 본다
+const commits = new Map();
+let recordQueue = Promise.resolve();
 
-// 직전 URL 은 모든 사이트의 이동에서 기록해야 해서 필터 없이 받는다
-// 기록은 storage.session — 워커 재시작으로 잃으면 기록 있는 탭을 닫게 된다
+// 직전 페이지는 모든 사이트의 이동에서 기록해야 해서 필터 없이 받는다
 chrome.webNavigation.onCommitted.addListener(async (details) => {
   if (details.frameId !== 0) return;
-  const key = String(details.tabId);
-  const { [key]: previousUrl } = await chrome.storage.session.get(key);
-  await chrome.storage.session.set({ [key]: details.url });
+  const commitCount = (commits.get(details.tabId) ?? 0) + 1;
+  commits.set(details.tabId, commitCount);
+  const previousBlank = await swapBlankRecord(details.tabId, BLANK_PAGE.test(details.url));
   if (STEAM_HOSTS.has(new URL(details.url).hostname)) {
-    await onSteamCommitted(details, previousUrl);
+    await onSteamCommitted(details, previousBlank, commitCount);
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(String(tabId)));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  commits.delete(tabId);
+  chrome.storage.session.remove(String(tabId));
+});
+
+// 탭마다 "직전 페이지가 빈 화면이었나" 만 남긴다 — 방문 URL 은 저장하지 않는다
+// storage.session — 워커 재시작 뒤에도 남는다 · 읽고 쓰기를 줄 세워 연속 커밋이 서로의 값을 읽지 않게
+function swapBlankRecord(tabId, blank) {
+  const key = String(tabId);
+  const swap = recordQueue.then(async () => {
+    const { [key]: previous } = await chrome.storage.session.get(key);
+    await chrome.storage.session.set({ [key]: blank });
+    return previous;
+  });
+  recordQueue = swap.catch(() => {});
+  return swap;
+}
 
 // 호스트 이름만 본다 — https 만 받는 최종 검증은 호스트 몫
-async function onSteamCommitted({ tabId, url, transitionType, transitionQualifiers }, previousUrl) {
+async function onSteamCommitted({ tabId, url, transitionType, transitionQualifiers }, previousBlank, commitCount) {
   if (
     transitionType === "reload" ||
     transitionType === "form_submit" ||
@@ -40,16 +58,23 @@ async function onSteamCommitted({ tabId, url, transitionType, transitionQualifie
     console.warn("탭 유지 — 스팀 실행 확인 못 함", url, response);
     return;
   }
-  await cleanUpTab(tabId, previousUrl);
+  if (commits.get(tabId) !== commitCount) return; // 기다리는 사이 탭이 다른 페이지로 감
+  await cleanUpTab(tabId, previousBlank);
 }
 
-// 새 탭이면 닫고 · 링크로 온 탭이면 직전 페이지로 — 검색 결과 탭을 통째로 잃지 않게
-async function cleanUpTab(tabId, previousUrl) {
+// 직전이 빈 화면이면 닫고 · 그 밖은 직전 페이지로 — 검색 결과 탭을 통째로 잃지 않게
+// 기록이 없으면(새 탭 · 확장 재로드 전부터 있던 탭) 뒤로 가 보고 갈 곳이 없을 때만 닫는다
+async function cleanUpTab(tabId, previousBlank) {
   try {
-    if (!previousUrl || BLANK_PAGE.test(previousUrl)) {
+    if (previousBlank === true) {
       await chrome.tabs.remove(tabId);
-    } else {
+      return;
+    }
+    try {
       await chrome.tabs.goBack(tabId);
+    } catch (e) {
+      if (previousBlank !== undefined) throw e;
+      await chrome.tabs.remove(tabId);
     }
   } catch (e) {
     console.warn("탭 정리 실패", tabId, e.message);
